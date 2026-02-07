@@ -10,15 +10,44 @@ import {
   X,
   User,
   ArrowRight,
-  Sparkles,
   Search,
   MessageSquare,
   Zap,
   Loader2,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useSession } from "@/lib/auth/client";
-import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
+import { UserSearchAutocomplete } from "@/components/UserSearchAutocomplete";
+import { Spotlight } from "@/components/ui/spotlight";
+import { BackgroundBeams } from "@/components/ui/background-beams";
+
+const features = [
+  {
+    icon: Search,
+    title: "Smart Search",
+    description:
+      "AI-powered search across Reddit to find exactly what you need",
+    tag: "SEARCH",
+  },
+  {
+    icon: MessageSquare,
+    title: "Conversational AI",
+    description:
+      "Chat naturally about Reddit topics and get insightful responses",
+    tag: "CHAT",
+  },
+  {
+    icon: Zap,
+    title: "Real-time Insights",
+    description:
+      "Get up-to-date information from active Reddit discussions",
+    tag: "LIVE",
+  },
+];
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 
 export default function LandingPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -27,71 +56,61 @@ export default function LandingPage() {
   const [showUserLookup, setShowUserLookup] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const { data: session } = useSession();
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
   const router = useRouter();
-
   const isAuthenticated = !!session;
+  const prefersReducedMotion = useReducedMotion();
 
-  const handleUserLookup = () => {
-    if (userLookupInput.trim()) {
-      setIsLookingUp(true);
-      router.push(`/u/${userLookupInput.trim()}`);
-    }
-  };
+  const motionProps = (delay = 0) =>
+    prefersReducedMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 20 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.6, delay },
+        };
+
+  const viewMotionProps = (delay = 0) =>
+    prefersReducedMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 30 },
+          whileInView: { opacity: 1, y: 0 },
+          viewport: { once: true, margin: "-80px" },
+          transition: { duration: 0.5, delay },
+        };
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleGetStarted = () => {
-    if (isAuthenticated) {
-      router.push("/chat");
-    } else {
-      router.push("/login");
-    }
-  };
-
   return (
-    <div
-      className={cn(
-        "min-h-screen",
-        isDark
-          ? "bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950"
-          : "bg-gradient-to-br from-gray-50 via-white to-gray-100"
-      )}
-    >
-      {/* Header */}
+    <div className="min-h-screen bg-black font-dm-sans">
+      {/* Grain overlay */}
+      <div
+        className="pointer-events-none fixed inset-0 z-[100] opacity-[0.03]"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+        }}
+      />
+
+      {/* ═══ HEADER ═══ */}
       <header
         className={cn(
-          "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
+          "fixed top-0 left-0 right-0 z-50 transition-[background-color,border-color,box-shadow] duration-500",
           isScrolled
-            ? cn(
-                "backdrop-blur-md border-b shadow-2xl",
-                isDark
-                  ? "bg-slate-950/90 border-slate-800/50"
-                  : "bg-white/90 border-gray-200/50"
-              )
+            ? "bg-black/80 backdrop-blur-xl border-b border-white/5 shadow-2xl shadow-orange-500/5"
             : "bg-transparent"
         )}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-3 group">
-              <div className="relative p-2 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg group-hover:scale-110 transition-transform duration-300">
-                <Bot size={24} className="text-white" />
+              <div className="relative p-2 bg-[#ff4500] rounded-lg group-hover:shadow-lg group-hover:shadow-orange-500/30 transition-shadow duration-300">
+                <Bot size={22} className="text-white" />
               </div>
-              <span
-                className={cn(
-                  "text-xl font-bold group-hover:text-orange-300 transition-colors duration-300",
-                  isDark ? "text-white" : "text-gray-900"
-                )}
-              >
+              <span className="text-lg font-outfit font-bold text-white tracking-tight">
                 ReddiChat
               </span>
             </div>
@@ -101,27 +120,29 @@ export default function LandingPage() {
                 <button
                   key={item}
                   onClick={() => {
-                    const element = document.getElementById(item.toLowerCase());
-                    element?.scrollIntoView({ behavior: "smooth" });
+                    document
+                      .getElementById(item.toLowerCase())
+                      ?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
-                    "relative hover:text-orange-400 transition-all duration-200 group py-2",
-                    isDark ? "text-gray-300" : "text-gray-600"
+                    "relative text-gray-400 hover:text-white transition-colors duration-300 text-sm tracking-wide uppercase group py-2",
+                    focusRing
                   )}
                 >
                   {item}
-                  <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-orange-400 to-red-500 group-hover:w-full transition-all duration-300"></span>
+                  <span className="absolute -bottom-0.5 left-0 w-0 h-px bg-[#ff4500] group-hover:w-full transition-[width] duration-300" />
                 </button>
               ))}
               <button
                 onClick={() => setShowUserLookup(true)}
                 className={cn(
-                  "relative hover:text-orange-400 transition-all duration-200 group py-2 flex items-center gap-1.5",
-                  isDark ? "text-gray-300" : "text-gray-600"
+                  "relative text-gray-400 hover:text-white transition-colors duration-300 text-sm tracking-wide uppercase flex items-center gap-1.5 group py-2",
+                  focusRing
                 )}
               >
-                <User size={16} />
-                User Lookup
+                <User size={14} />
+                Lookup
+                <span className="absolute -bottom-0.5 left-0 w-0 h-px bg-[#ff4500] group-hover:w-full transition-[width] duration-300" />
               </button>
             </nav>
 
@@ -130,369 +151,351 @@ export default function LandingPage() {
                 href="https://github.com"
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="GitHub"
                 className={cn(
-                  "p-2 hover:text-orange-400 transition-colors duration-200 rounded-lg",
-                  isDark
-                    ? "text-gray-400 hover:bg-slate-800/50"
-                    : "text-gray-600 hover:bg-gray-100/50"
+                  "p-2 text-gray-500 hover:text-white transition-colors duration-300 rounded-lg",
+                  focusRing
                 )}
               >
-                <Github size={20} />
+                <Github size={18} />
               </a>
-
-              <button
-                onClick={handleGetStarted}
-                className="relative bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-2 rounded-lg font-medium hover:from-orange-600 hover:to-orange-700 transition-all duration-200 overflow-hidden group cursor-pointer"
+              <Link
+                href="/chat"
+                className={cn(
+                  "px-6 py-2 rounded-lg font-medium text-sm bg-[#ff4500] text-white hover:bg-[#e03d00] transition-[background-color] duration-200",
+                  focusRing
+                )}
               >
-                <span className="relative z-10">
-                  {isAuthenticated ? "Go to Chat" : "Get Started"}
-                </span>
-              </button>
+                {isAuthenticated ? "Go to Chat" : "Get Started"}
+              </Link>
             </div>
 
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
               className={cn(
-                "md:hidden p-2 transition-colors duration-200 rounded-lg",
-                isDark
-                  ? "text-gray-400 hover:text-white hover:bg-slate-800/50"
-                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-100/50"
+                "md:hidden p-2 text-gray-400 hover:text-white transition-colors duration-200 rounded-lg",
+                focusRing
               )}
             >
               {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
           </div>
 
+          {/* Mobile menu */}
           {isMenuOpen && (
-            <div
-              className={cn(
-                "md:hidden absolute top-16 left-0 right-0 backdrop-blur-md border-b animate-fade-in",
-                isDark
-                  ? "bg-slate-950/95 border-slate-800/50"
-                  : "bg-white/95 border-gray-200/50"
-              )}
+            <motion.div
+              initial={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="md:hidden absolute top-16 left-0 right-0 bg-black/95 backdrop-blur-xl border-b border-white/5"
             >
               <nav className="px-4 py-6 space-y-4">
                 {["Home", "Features"].map((item) => (
                   <button
                     key={item}
                     onClick={() => {
-                      const element = document.getElementById(
-                        item.toLowerCase()
-                      );
-                      element?.scrollIntoView({ behavior: "smooth" });
+                      document
+                        .getElementById(item.toLowerCase())
+                        ?.scrollIntoView({ behavior: "smooth" });
                       setIsMenuOpen(false);
                     }}
                     className={cn(
-                      "block hover:text-orange-400 transition-colors duration-200 py-2 w-full text-left",
-                      isDark ? "text-gray-300" : "text-gray-600"
+                      "block text-gray-400 hover:text-white transition-colors duration-200 text-sm uppercase tracking-wide w-full text-left py-2 rounded-lg",
+                      focusRing
                     )}
                   >
                     {item}
                   </button>
                 ))}
-                <div
+                <button
+                  onClick={() => {
+                    setShowUserLookup(true);
+                    setIsMenuOpen(false);
+                  }}
                   className={cn(
-                    "pt-4 border-t",
-                    isDark ? "border-slate-800" : "border-gray-200"
+                    "block text-gray-400 hover:text-white transition-colors duration-200 text-sm uppercase tracking-wide w-full text-left py-2 rounded-lg",
+                    focusRing
                   )}
                 >
-                  <button
-                    onClick={() => {
-                      handleGetStarted();
-                      setIsMenuOpen(false);
-                    }}
-                    className="w-full bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-3 rounded-lg font-medium hover:from-orange-600 hover:to-orange-700 transition-all duration-200"
+                  User Lookup
+                </button>
+                <div className="pt-4 border-t border-white/5">
+                  <Link
+                    href="/chat"
+                    onClick={() => setIsMenuOpen(false)}
+                    className={cn(
+                      "block w-full text-center bg-[#ff4500] text-white px-6 py-3 rounded-lg font-medium text-sm hover:bg-[#e03d00] transition-[background-color] duration-200",
+                      focusRing
+                    )}
                   >
                     {isAuthenticated ? "Go to Chat" : "Get Started"}
-                  </button>
+                  </Link>
                 </div>
               </nav>
-            </div>
+            </motion.div>
           )}
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* ═══ HERO ═══ */}
       <section
         id="home"
-        className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16"
+        className="relative min-h-screen flex items-center justify-center overflow-hidden"
       >
-        <div className="absolute top-20 left-10 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-orange-400/5 rounded-full blur-3xl animate-pulse"></div>
+        {/* Spotlight effects */}
+        <div className="motion-reduce:hidden">
+          <Spotlight
+            className="-top-40 left-0 md:left-60 md:-top-20"
+            fill="#ff4500"
+          />
+          <Spotlight
+            className="top-10 left-full -translate-x-[40%] md:-top-10"
+            fill="#ff6b35"
+          />
+        </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div
-            className={cn(
-              "inline-flex items-center space-x-2 backdrop-blur-md border border-orange-500/20 rounded-full px-6 py-3 mb-8 hover:border-orange-500/40 transition-all duration-300 hover:scale-105",
-              isDark ? "bg-slate-800/30" : "bg-white/50"
-            )}
-          >
-            <Sparkles size={16} className="text-orange-400 animate-pulse" />
-            <span
-              className={cn(
-                "text-sm",
-                isDark ? "text-gray-300" : "text-gray-600"
-              )}
-            >
-              AI-powered Reddit insights
-            </span>
-            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-          </div>
+        {/* Subtle radial glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-orange-500/5 rounded-full blur-[120px] motion-reduce:opacity-100 animate-glow-pulse motion-reduce:animate-none" />
 
-          <h1
-            className={cn(
-              "text-4xl sm:text-5xl lg:text-7xl font-bold mb-6 leading-tight",
-              isDark ? "text-white" : "text-gray-900"
-            )}
+        {/* Background beams */}
+        <div className="motion-reduce:hidden">
+          <BackgroundBeams className="opacity-30" />
+        </div>
+
+        {/* Content */}
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <motion.div {...motionProps(0.2)}>
+            <div className="inline-flex items-center space-x-2 bg-white/[0.03] border border-white/[0.06] rounded-full px-5 py-2 mb-10 backdrop-blur-sm">
+              <div className="w-1.5 h-1.5 bg-orange-500 rounded-full motion-reduce:animate-none animate-pulse" />
+              <span className="text-xs text-gray-400 tracking-widest uppercase font-outfit">
+                AI-powered Reddit insights
+              </span>
+            </div>
+          </motion.div>
+
+          <motion.h1
+            {...motionProps(0.4)}
+            className="font-outfit font-bold text-5xl sm:text-6xl lg:text-8xl text-white mb-8 leading-[0.95] tracking-tight"
           >
             Ask Reddit{" "}
-            <span className="bg-gradient-to-r from-orange-400 via-red-500 to-orange-600 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-orange-400 via-red-500 to-orange-500 bg-clip-text text-transparent">
               Anything
             </span>
             <br />
-            Get Smart Answers.
-          </h1>
+            <span className="text-gray-300">Get Smart Answers.</span>
+          </motion.h1>
 
-          <p
-            className={cn(
-              "text-lg sm:text-xl mb-10 max-w-3xl mx-auto leading-relaxed",
-              isDark ? "text-gray-300" : "text-gray-600"
-            )}
+          <motion.p
+            {...motionProps(0.7)}
+            className="text-gray-500 text-lg sm:text-xl max-w-2xl mx-auto mb-12 leading-relaxed font-light"
           >
             Powered by AI. Get instant, intelligent answers from Reddit&apos;s
             community. Perfect for when you need context or want to understand
             discussions better.
-          </p>
+          </motion.p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
-            <button
-              onClick={handleGetStarted}
-              className="group relative bg-gradient-to-r from-orange-500 to-orange-600 text-white px-8 py-4 rounded-xl font-semibold text-lg hover:from-orange-600 hover:to-orange-700 transition-all duration-300 flex items-center space-x-2 shadow-2xl shadow-orange-500/25 overflow-hidden cursor-pointer"
+          <motion.div
+            {...motionProps(0.9)}
+            className="flex flex-col sm:flex-row items-center justify-center gap-4"
+          >
+            <Link
+              href="/chat"
+              className={cn(
+                "group bg-[#ff4500] text-white px-8 py-4 rounded-xl font-outfit font-semibold text-base flex items-center gap-2 shadow-2xl shadow-orange-500/20 hover:bg-[#e03d00] hover:shadow-orange-500/40 transition-[background-color,box-shadow] duration-300",
+                focusRing
+              )}
             >
-              <span className="relative z-10">
-                {isAuthenticated ? "Go to Chat" : "Start Chatting"}
-              </span>
+              {isAuthenticated ? "Go to Chat" : "Start Chatting"}
               <ArrowRight
-                size={20}
-                className="relative z-10 group-hover:translate-x-1 transition-transform duration-200"
+                size={18}
+                className="group-hover:translate-x-1 transition-transform duration-300 motion-reduce:transition-none"
               />
-            </button>
+            </Link>
 
             <button
               onClick={() => setShowUserLookup(true)}
-              className="group relative px-8 py-4 rounded-xl font-semibold text-lg text-white border-2 border-orange-500/50 hover:border-orange-400 bg-orange-500/10 hover:bg-orange-500/20 transition-all duration-300 backdrop-blur-sm flex items-center space-x-2 overflow-hidden cursor-pointer"
+              className={cn(
+                "group px-8 py-4 rounded-xl font-outfit font-semibold text-base text-white border border-white/10 hover:border-orange-500/30 bg-white/[0.02] hover:bg-white/[0.05] transition-[border-color,background-color] duration-300 backdrop-blur-sm flex items-center gap-2 cursor-pointer",
+                focusRing
+              )}
             >
-              <User size={20} className="relative z-10" />
-              <span className="relative z-10">User Lookup</span>
+              <User
+                size={18}
+                className="text-gray-400 group-hover:text-orange-400 transition-colors duration-200"
+              />
+              User Lookup
             </button>
-          </div>
+          </motion.div>
         </div>
+
+        {/* Bottom fade */}
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black to-transparent" />
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2
-              className={cn(
-                "text-3xl sm:text-4xl font-bold mb-4",
-                isDark ? "text-white" : "text-gray-900"
-              )}
-            >
+      {/* ═══ FEATURES — Animated Gradient Border Cards ═══ */}
+      <section id="features" className="relative py-32 px-4 sm:px-6 lg:px-8">
+        {/* Subtle top glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-px bg-gradient-to-r from-transparent via-orange-500/30 to-transparent" />
+
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            {...viewMotionProps(0)}
+            className="text-center mb-20"
+          >
+            <span className="text-xs text-orange-500 tracking-[0.3em] uppercase font-outfit mb-4 block">
+              Features
+            </span>
+            <h2 className="font-outfit font-bold text-3xl sm:text-4xl lg:text-5xl text-white mb-4">
               Powerful Features
             </h2>
-            <p
-              className={cn(
-                "text-lg max-w-2xl mx-auto",
-                isDark ? "text-gray-400" : "text-gray-600"
-              )}
-            >
+            <p className="text-gray-500 text-lg max-w-xl mx-auto">
               Everything you need to explore Reddit with AI assistance
             </p>
-          </div>
+          </motion.div>
 
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                icon: Search,
-                title: "Smart Search",
-                description:
-                  "AI-powered search across Reddit to find exactly what you need",
-              },
-              {
-                icon: MessageSquare,
-                title: "Conversational AI",
-                description:
-                  "Chat naturally about Reddit topics and get insightful responses",
-              },
-              {
-                icon: Zap,
-                title: "Real-time Insights",
-                description:
-                  "Get up-to-date information from active Reddit discussions",
-              },
-            ].map((feature, index) => (
-              <div
+          <div className="grid md:grid-cols-3 gap-6 lg:gap-8">
+            {features.map((feature, index) => (
+              <motion.div
                 key={index}
-                className={cn(
-                  "p-6 rounded-2xl border transition-all duration-300 hover:scale-105",
-                  isDark
-                    ? "bg-slate-900/50 border-slate-800 hover:border-orange-500/50"
-                    : "bg-white border-gray-200 hover:border-orange-500/50 shadow-lg"
-                )}
+                {...viewMotionProps(index * 0.15)}
+                className="group relative rounded-2xl p-px overflow-hidden"
               >
-                <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center mb-4">
-                  <feature.icon className="w-6 h-6 text-white" />
+                {/* Animated conic gradient border — spins on hover */}
+                <div
+                  className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 animate-border-spin motion-reduce:animate-none"
+                  style={{
+                    background:
+                      "conic-gradient(from 0deg, #ff4500, #ff6b35, #ff8a65, #ffd4a8, #ff4500)",
+                  }}
+                />
+                {/* Inner background that sits inside the border */}
+                <div className="absolute inset-px rounded-2xl bg-[#0a0a0a]" />
+
+                {/* Static border for default state */}
+                <div className="absolute inset-0 rounded-2xl border border-white/[0.06] group-hover:border-transparent transition-[border-color] duration-500" />
+
+                <div className="relative z-10 p-8">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 rounded-full bg-[#ff4500] flex items-center justify-center">
+                      <feature.icon size={18} className="text-white" />
+                    </div>
+                    <span className="text-[10px] tracking-[0.25em] uppercase text-[#ff4500]/60 font-medium">
+                      {feature.tag}
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-outfit font-bold text-white mb-2">
+                    {feature.title}
+                  </h3>
+                  <p className="text-white/40 text-sm leading-relaxed">
+                    {feature.description}
+                  </p>
                 </div>
-                <h3
-                  className={cn(
-                    "text-xl font-semibold mb-2",
-                    isDark ? "text-white" : "text-gray-900"
-                  )}
-                >
-                  {feature.title}
-                </h3>
-                <p className={isDark ? "text-gray-400" : "text-gray-600"}>
-                  {feature.description}
-                </p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer
-        className={cn(
-          "py-8 border-t",
-          isDark ? "border-slate-800" : "border-gray-200"
-        )}
-      >
+      {/* ═══ FOOTER ═══ */}
+      <footer className="relative border-t border-white/[0.04] py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between">
             <div className="flex items-center space-x-2 mb-4 md:mb-0">
-              <div className="p-1.5 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg">
-                <Bot size={18} className="text-white" />
+              <div className="p-1.5 bg-[#ff4500] rounded-lg">
+                <Bot size={16} className="text-white" />
               </div>
-              <span
-                className={cn(
-                  "font-semibold",
-                  isDark ? "text-white" : "text-gray-900"
-                )}
-              >
+              <span className="font-outfit font-semibold text-white text-sm">
                 ReddiChat
               </span>
             </div>
-            <p
-              className={cn(
-                "text-sm",
-                isDark ? "text-gray-500" : "text-gray-400"
-              )}
-            >
+            <p className="text-xs text-gray-600">
               {new Date().getFullYear()} ReddiChat. AI-powered Reddit assistant.
             </p>
           </div>
         </div>
       </footer>
 
-      {/* User Lookup Modal */}
+      {/* ═══ USER LOOKUP MODAL ═══ */}
       {showUserLookup && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+        <motion.div
+          initial={prefersReducedMotion ? undefined : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md"
           onClick={() => setShowUserLookup(false)}
         >
-          <div
-            className={cn(
-              "w-full max-w-md mx-4 p-6 rounded-2xl border shadow-2xl",
-              isDark
-                ? "bg-slate-900 border-slate-700"
-                : "bg-white border-gray-200"
-            )}
+          <motion.div
+            initial={
+              prefersReducedMotion
+                ? undefined
+                : { opacity: 0, scale: 0.95, y: 10 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="w-full max-w-md mx-4 p-6 rounded-2xl border border-white/[0.06] bg-[#0a0a0a] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2
-                className={cn(
-                  "text-xl font-semibold",
-                  isDark ? "text-white" : "text-gray-900"
-                )}
-              >
+              <h2 className="text-lg font-outfit font-semibold text-white">
                 Reddit User Lookup
               </h2>
               <button
                 onClick={() => setShowUserLookup(false)}
+                aria-label="Close dialog"
                 className={cn(
-                  "p-1 rounded-lg transition-colors",
-                  isDark
-                    ? "hover:bg-slate-800 text-gray-400"
-                    : "hover:bg-gray-100 text-gray-600"
+                  "p-1 rounded-lg hover:bg-white/5 text-gray-500 hover:text-white transition-colors duration-200",
+                  focusRing
                 )}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
-            <p
-              className={cn(
-                "text-sm mb-4",
-                isDark ? "text-gray-400" : "text-gray-600"
-              )}
-            >
-              Enter a Reddit username to view their profile, posts, and comments.
+            <p className="text-sm text-gray-500 mb-4">
+              Enter a Reddit username to view their profile, posts, and
+              comments.
             </p>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleUserLookup();
-              }}
-              className="space-y-4"
-            >
-              <div className="relative">
-                <span
-                  className={cn(
-                    "absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium",
-                    isDark ? "text-gray-500" : "text-gray-400"
-                  )}
-                >
-                  u/
-                </span>
-                <input
-                  type="text"
-                  value={userLookupInput}
-                  onChange={(e) => setUserLookupInput(e.target.value)}
-                  placeholder="username"
-                  autoFocus
-                  className={cn(
-                    "w-full pl-8 pr-4 py-3 rounded-lg border text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/50",
-                    isDark
-                      ? "bg-slate-800 border-slate-700 text-white placeholder-gray-500"
-                      : "bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400"
-                  )}
-                />
-              </div>
+            <div className="space-y-4">
+              <UserSearchAutocomplete
+                isDark={true}
+                autoFocus
+                onInputChange={(value) => setUserLookupInput(value)}
+                onSelect={(username) => {
+                  setIsLookingUp(true);
+                  setShowUserLookup(false);
+                  router.push(`/u/${username}`);
+                }}
+              />
 
               <button
-                type="submit"
+                onClick={() => {
+                  if (userLookupInput.trim()) {
+                    setIsLookingUp(true);
+                    setShowUserLookup(false);
+                    router.push(`/u/${userLookupInput.trim()}`);
+                  }
+                }}
                 disabled={!userLookupInput.trim() || isLookingUp}
-                className="w-full bg-gradient-to-r from-orange-500 to-orange-600 text-white px-4 py-3 rounded-lg font-medium hover:from-orange-600 hover:to-orange-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className={cn(
+                  "w-full bg-[#ff4500] text-white px-4 py-3 rounded-lg font-outfit font-medium text-sm hover:bg-[#e03d00] transition-[background-color] duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2",
+                  focusRing
+                )}
               >
                 {isLookingUp ? (
                   <>
-                    <Loader2 size={18} className="animate-spin" />
-                    Loading...
+                    <Loader2 size={16} className="animate-spin motion-reduce:animate-none" />
+                    Loading\u2026
                   </>
                 ) : (
                   <>
-                    <Search size={18} />
+                    <Search size={16} />
                     Look Up User
                   </>
                 )}
               </button>
-            </form>
-          </div>
-        </div>
+            </div>
+          </motion.div>
+        </motion.div>
       )}
     </div>
   );
