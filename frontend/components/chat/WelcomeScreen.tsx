@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, Search, Upload, Zap, Sparkles } from "lucide-react";
+import { MessageSquare, Search, Upload, Zap } from "lucide-react";
 import { useState } from "react";
 import { useChatStore } from "@/stores/chat-store";
 import { useSession } from "@/lib/auth/client";
@@ -9,10 +9,10 @@ import { cn } from "@/lib/utils";
 
 const categoryQueries: Record<string, string[]> = {
   "Ask Reddit": [
-    "What's trending in r/technology today?",
-    "Find popular AI discussions on Reddit",
-    "Show me top posts from r/programming",
-    "Search for recent gaming news on Reddit",
+    "What do Reddit users recommend for a beginner mechanical keyboard under $100? Link the discussions.",
+    "Compare Obsidian and Notion for personal notes using recent Reddit discussions. What trade-offs come up?",
+    "What recurring problems do owners report about robot vacuums for pet hair? Link the threads.",
+    "What is r/technology discussing this week? Summarize three stories and link the posts.",
   ],
   Search: [
     "Search for 'machine learning' posts in r/MachineLearning",
@@ -148,13 +148,6 @@ export function WelcomeScreen() {
           ))}
         </div>
 
-        {/* Upgrade Banner */}
-        <div className="mt-8 text-center">
-          <button className="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-brand to-[#ff6b35] hover:from-brand-hover hover:to-brand rounded-full transition-colors text-white">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="text-sm font-normal">Upgrade to Pro</span>
-          </button>
-        </div>
       </div>
     </div>
   );
