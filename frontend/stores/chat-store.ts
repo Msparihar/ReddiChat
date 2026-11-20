@@ -57,6 +57,7 @@ interface ChatState {
 
   // Actions
   setSelectedModel: (modelId: string) => void;
+  stopStreaming: () => void;
   startStreaming: (pendingMessage: Message) => void;
   updateStreamingContent: (delta: string) => void;
   updateCurrentTool: (tool: string | null) => void;
@@ -74,6 +75,8 @@ interface ChatState {
   exportAsMarkdown: () => void;
 }
 
+let activeStream: AbortController | null = null;
+
 export const useChatStore = create<ChatState>((set, get) => ({
   threads: [],
   currentThread: null,
@@ -90,6 +93,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setSelectedModel: (modelId: string) => {
     set({ selectedModel: modelId });
+  },
+
+  stopStreaming: () => {
+    if (!activeStream) return;
+
+    activeStream.abort();
+    activeStream = null;
+
+    const { pendingMessage } = get();
+    if (pendingMessage?.content) {
+      get().finishStreaming({ ...pendingMessage, isPending: false });
+      return;
+    }
+
+    set((state) => ({
+      messages: state.messages.filter((message) => message.id !== pendingMessage?.id),
+      isStreaming: false,
+      isLoading: false,
+      pendingMessage: null,
+      currentTool: null,
+    }));
   },
 
   startStreaming: (pendingMessage: Message) => {
@@ -188,6 +212,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   initializeConversation: () => {
+    get().stopStreaming();
     const newThread: Thread = {
       id: null,
       title: "New Chat",
@@ -214,6 +239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const thread = threads.find((t) => t.id === threadId);
 
     if (thread) {
+      get().stopStreaming();
       set({
         currentThread: thread,
         messages: thread.messages || [],
@@ -223,6 +249,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   loadConversation: async (conversationId: string) => {
+    get().stopStreaming();
     try {
       set({ isLoading: true });
 
@@ -315,12 +342,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage: async (content: string, files: File[] = []) => {
+    if (activeStream || get().isLoading) return;
+
     let { currentThread } = get();
 
     if (!currentThread) {
       get().initializeConversation();
       currentThread = get().currentThread;
     }
+
+    const stream = new AbortController();
+    activeStream = stream;
 
     const userMessageId = generateUUID();
     const userMessage: Message = {
@@ -379,11 +411,24 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const response = await fetch("/api/chat/stream", {
         method: "POST",
         body: formData,
+        signal: stream.signal,
         credentials: "include",
       });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      if (stream.signal.aborted) return;
+
+      const conversationId = response.headers.get("X-Conversation-Id");
+      if (conversationId && currentThread && currentThread.id !== conversationId) {
+        const savedThread = { ...currentThread, id: conversationId };
+        set((state) => ({
+          conversationId,
+          currentThread: savedThread,
+          threads: state.threads.map((thread) => thread === currentThread ? savedThread : thread),
+        }));
       }
 
       let hasReceivedContent = false;
@@ -396,6 +441,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       await parseSSEStream(
         response,
         (event: SSEEvent) => {
+          if (stream.signal.aborted) return;
           if (!validateSSEEvent(event)) {
             console.warn("Invalid SSE event received:", event);
             return;
@@ -478,6 +524,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           }
         },
         (error: Error) => {
+          if (stream.signal.aborted) return;
           console.error("Stream parsing error:", error);
           handleStreamError(error, (message, canRetry) => {
             get().handleStreamError(message, canRetry);
@@ -488,38 +535,40 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
       );
     } catch (error) {
+      if (stream.signal.aborted) return;
       console.error("Error sending message:", error);
 
-      setTimeout(() => {
-        const fallbackAiMessage: Message = {
-          id: generateUUID(),
-          content:
-            "Sorry, there was an error processing your message. Please try again.",
-          role: "assistant",
-          timestamp: new Date(),
-          sources: [],
-          toolUsed: null,
-          hasAttachments: false,
-          fileAttachments: [],
-          isPending: false,
-          isError: true,
-          canRetry: true,
-        };
+      const fallbackAiMessage: Message = {
+        id: generateUUID(),
+        content:
+          "Sorry, there was an error processing your message. Please try again.",
+        role: "assistant",
+        timestamp: new Date(),
+        sources: [],
+        toolUsed: null,
+        hasAttachments: false,
+        fileAttachments: [],
+        isPending: false,
+        isError: true,
+        canRetry: true,
+      };
 
-        set((state) => ({
-          messages: state.messages.map((msg) =>
-            msg.id === pendingMessageId ? fallbackAiMessage : msg
-          ),
-          isLoading: false,
-          isStreaming: false,
-          pendingMessage: null,
-          currentTool: null,
-        }));
-      }, 500);
+      set((state) => ({
+        messages: state.messages.map((msg) =>
+          msg.id === pendingMessageId ? fallbackAiMessage : msg
+        ),
+        isLoading: false,
+        isStreaming: false,
+        pendingMessage: null,
+        currentTool: null,
+      }));
+    } finally {
+      if (activeStream === stream) activeStream = null;
     }
   },
 
   deleteThread: (threadId: string) => {
+    if (get().currentThread?.id === threadId) get().stopStreaming();
     set((state) => ({
       threads: state.threads.filter((t) => t.id !== threadId),
       currentThread:

@@ -299,18 +299,24 @@ export async function POST(request: NextRequest) {
     // Create readable stream for SSE
     const encoder = new TextEncoder();
 
+    const cancellation = new AbortController();
+    const abortSignal = AbortSignal.any([request.signal, cancellation.signal]);
     const stream = new ReadableStream({
+      cancel() {
+        cancellation.abort();
+      },
       async start(controller) {
         try {
           let toolUsed: string | null = null;
           let allSources: any[] = [];
           let fullContent = "";
-          let streamCompleted = false;
 
           const result = await streamChatResponse({
             messages: aiMessages,
             model: resolvedModel,
+            abortSignal,
             onToolStart: (name) => {
+              if (abortSignal.aborted) return;
               toolUsed = name;
               logger.info("Tool invoked", { requestId, userId, tool: name });
               controller.enqueue(
@@ -320,6 +326,7 @@ export async function POST(request: NextRequest) {
               );
             },
             onToolEnd: (name, toolResult) => {
+              if (abortSignal.aborted) return;
               logger.info("Tool completed", { requestId, userId, tool: name });
               controller.enqueue(
                 encoder.encode(
@@ -335,6 +342,7 @@ export async function POST(request: NextRequest) {
 
           // Stream content chunks
           for await (const chunk of result.textStream) {
+            abortSignal.throwIfAborted();
             fullContent += chunk;
             controller.enqueue(
               encoder.encode(
@@ -342,9 +350,9 @@ export async function POST(request: NextRequest) {
               )
             );
           }
-          streamCompleted = true;
+          abortSignal.throwIfAborted();
 
-          if (!streamCompleted || !fullContent.trim()) {
+          if (!fullContent.trim()) {
             controller.enqueue(
               encoder.encode(
                 createSSEMessage({
@@ -375,6 +383,8 @@ export async function POST(request: NextRequest) {
             .update(conversations)
             .set({ updatedAt: new Date() })
             .where(eq(conversations.id, convId));
+
+          abortSignal.throwIfAborted();
 
           // Send done event
           controller.enqueue(
@@ -418,6 +428,10 @@ export async function POST(request: NextRequest) {
 
           controller.close();
         } catch (error: any) {
+          if (abortSignal.aborted) {
+            if (!cancellation.signal.aborted) controller.close();
+            return;
+          }
           const sanitized = sanitizeError(error, requestId);
           controller.enqueue(
             encoder.encode(
@@ -438,6 +452,7 @@ export async function POST(request: NextRequest) {
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
+        "X-Conversation-Id": convId,
       },
     });
   } catch (error: any) {
