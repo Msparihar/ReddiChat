@@ -39,17 +39,19 @@ export type ToolName = keyof typeof tools;
 export interface StreamChatOptions {
   messages: ModelMessage[];
   model: AIModel;
+  abortSignal?: AbortSignal;
   onToolStart?: (toolName: string) => void;
   onToolEnd?: (toolName: string, result: any) => void;
 }
 
 export async function streamChatResponse(options: StreamChatOptions) {
-  const { messages, model, onToolStart, onToolEnd } = options;
+  const { messages, model, abortSignal, onToolStart, onToolEnd } = options;
 
   const result = streamText({
     model: getAIModel(model),
     system: SYSTEM_PROMPT,
     messages,
+    abortSignal,
     tools,
     stopWhen: stepCountIs(5),
     onStepFinish: async ({ toolCalls, toolResults }) => {

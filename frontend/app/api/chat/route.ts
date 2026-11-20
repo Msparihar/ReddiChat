@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { ModelMessage } from "ai";
 import { streamChatResponse, extractSources } from "@/lib/ai/agent";
+import { resolveModel } from "@/lib/ai/model-registry";
 import { eq } from "drizzle-orm";
 
 export async function POST(request: NextRequest) {
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
 
     const result = await streamChatResponse({
       messages: aiMessages,
+      model: await resolveModel(undefined),
+      abortSignal: request.signal,
       onToolStart: (name) => {
         toolUsed = name;
       },
