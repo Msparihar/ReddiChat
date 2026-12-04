@@ -5,6 +5,7 @@ import { Send, Paperclip, X, Check, ChevronDown, Lock, Square } from "lucide-rea
 import { useChatStore } from "@/stores/chat-store";
 import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
+import { takeChatDraft } from "@/lib/chat-draft";
 import { pickDefaultModelId } from "@/lib/ai/models";
 import { isModelAllowedForRole, UserRole } from "@/lib/tiers";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,11 @@ export function MessageInput() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const draft = takeChatDraft();
+    if (draft) setMessage(draft);
+  }, []);
 
   const { data: models = [], isLoading: modelsLoading } = useModels();
   const { data: usageData, isLoading: usageLoading, isError: usageError } = useUsage();
