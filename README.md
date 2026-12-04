@@ -12,11 +12,10 @@
 
 [Watch full HD demo video (MP4)](assets/demo.mp4)
 
-The video shows the live landing page, sample answers with real Reddit citations, and the Chat entry screen. Sign in to ask your own questions.
+The video shows the live landing page, the Powerful Features section, the User Lookup dialog, and the chat sign-in screen. Sign in to ask your own questions.
 
 ## What you can do
 
-- **Try a cited example.** Switch between local LLMs, self-hosting, and developer careers on the landing page. Open a citation to read the Reddit discussion.
 - **Ask follow-up questions.** Choose a supported Gemini or OpenAI model. Chat streams responses and saves conversations for later.
 - **Research across communities.** Ask chat to search Reddit, summarize a thread, compare subreddits, or find trending posts. Configure Tavily to add web search.
 - **Look up a user.** Search for a Reddit username and browse public posts, comments, media, and karma.
